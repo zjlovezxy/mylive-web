@@ -1,0 +1,1811 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MyLive Web · 聚合直播</title>
+  <script src="./vendor/hls.min.js"></script>
+  <script src="./vendor/mpegts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --bg-elev: #12151e;
+      --bg-panel: #161a24;
+      --bg-hover: #1e2432;
+      --border: #252b3b;
+      --text: #e8ecf4;
+      --muted: #8b95ab;
+      --accent: #4f8cff;
+      --accent-soft: rgba(79, 140, 255, 0.16);
+      --live: #22c55e;
+      --danger: #ef4444;
+      --huya: #ff9f1c;
+      --douyu: #ff5d23;
+      --bilibili: #fb7299;
+      --twitch: #9146ff;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+      outline: none;
+    }
+
+    button {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--bg-hover); border-color: #364059; }
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #b7d2ff;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 500;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button.icon-btn {
+      padding: 5px 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    input[type="text"], input[type="search"], select {
+      background: #0e1118;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 9px;
+      color: var(--text);
+    }
+    input[type="text"]:focus, input[type="search"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Top bar */
+    .topbar {
+      height: 50px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.2px;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #4f8cff, #22c55e);
+      box-shadow: 0 0 10px rgba(79, 140, 255, 0.7);
+    }
+    .layout-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #0e1118;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .layout-group button {
+      border: none;
+      background: transparent;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .layout-group button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .quick-add {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .quick-add input {
+      flex: 1;
+      min-width: 120px;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    /* Main workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left sidebar */
+    .sidebar {
+      width: 278px;
+      flex-shrink: 0;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .plat-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .plat-tabs button {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 999px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+    }
+    .plat-tabs button.active {
+      background: var(--bg-hover);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .search-box {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .search-box input {
+      flex: 1;
+      min-width: 0;
+    }
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px 16px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 6px 2px 6px;
+    }
+    .room-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .room-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+      position: relative;
+    }
+    .room-card:hover {
+      background: var(--bg-hover);
+      border-color: #364059;
+    }
+    .room-card.is-offline { opacity: 0.62; }
+    .room-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .room-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 3px;
+    }
+    .plat-badge {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.4;
+      flex-shrink: 0;
+      color: #fff;
+    }
+    .plat-huya { background: var(--huya); color: #111; }
+    .plat-douyu { background: var(--douyu); }
+    .plat-bilibili { background: var(--bilibili); }
+    .plat-twitch { background: var(--twitch); }
+    .plat-douyin { background: #1f2430; border: 1px solid #fe2c55; color: #fff; }
+
+    .section-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(6, 7, 10, 0.94);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .login-overlay.hidden { display: none; }
+    .login-card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+    }
+    .login-card h2 {
+      margin: 0;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .login-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .login-error {
+      color: #ff8a8a;
+      font-size: 12px;
+      min-height: 16px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      color: var(--live);
+      font-weight: 600;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .live-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--live);
+      box-shadow: 0 0 6px var(--live);
+    }
+    .offline-pill {
+      font-size: 10px;
+      color: var(--muted);
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .room-anchor {
+      font-weight: 600;
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .room-title {
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .room-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 10.5px;
+      color: #707a91;
+    }
+    .room-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .mini-btn {
+      padding: 2px 6px;
+      font-size: 11px;
+      border-radius: 5px;
+      background: #0e1118;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .mini-btn:hover { color: var(--text); border-color: #46526e; }
+    .mini-btn.danger:hover { color: #ff8a8a; border-color: var(--danger); }
+
+    /* Center video stage */
+    .stage {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      padding: 8px;
+      background: #06070a;
+      display: grid;
+      gap: 8px;
+    }
+    .stage.layout-1x1 {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    .stage.layout-1x2 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr;
+    }
+    .stage.layout-2x1 {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+    .stage.layout-1p2 {
+      grid-template-columns: 2fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+    .stage.layout-1p2 .slot[data-slot="0"] {
+      grid-row: 1 / span 2;
+    }
+    .stage.layout-2x2 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .slot {
+      position: relative;
+      background: #0d1017;
+      border: 2px solid #1b202d;
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 0;
+      transition: border-color 0.15s;
+    }
+    .slot.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(79, 140, 255, 0.35);
+    }
+    .slot.hidden { display: none; }
+    .slot video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+    .slot.cover-fit video { object-fit: cover; }
+
+    /* Danmaku overlay */
+    .danmaku-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 4;
+    }
+    .danmaku-layer.off { display: none; }
+    .dm-item {
+      position: absolute;
+      white-space: nowrap;
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9), -1px -1px 2px rgba(0, 0, 0, 0.8);
+      will-change: transform;
+      animation: dm-scroll linear forwards;
+    }
+    @keyframes dm-scroll {
+      from { transform: translateX(0); }
+      to { transform: translateX(-160vw); }
+    }
+
+    /* Slot empty/loading overlay */
+    .slot-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      background: radial-gradient(circle at center, rgba(24, 30, 44, 0.7), rgba(9, 11, 16, 0.92));
+      z-index: 3;
+      text-align: center;
+      padding: 16px;
+    }
+    .slot-placeholder.hidden { display: none; }
+    .slot-num-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #d6dcec;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* Slot top & bottom hover bars */
+    .slot-top-bar, .slot-bottom-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      z-index: 8;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    .slot:hover .slot-top-bar,
+    .slot:hover .slot-bottom-bar,
+    .slot.show-controls .slot-top-bar,
+    .slot.show-controls .slot-bottom-bar {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .slot-top-bar {
+      top: 0;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent);
+    }
+    .slot-bottom-bar {
+      bottom: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.86), transparent);
+      flex-wrap: wrap;
+    }
+    .slot-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 2px #000;
+    }
+    .ctrl-btn {
+      background: rgba(20, 24, 34, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f1f5f9;
+      padding: 3px 7px;
+      font-size: 11.5px;
+      border-radius: 5px;
+    }
+    .ctrl-btn:hover { background: rgba(45, 55, 76, 0.92); }
+    .ctrl-btn.on { border-color: var(--accent); color: #9bc0ff; }
+    .ctrl-select {
+      background: rgba(16, 20, 30, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f1f5f9;
+      padding: 2px 5px;
+      font-size: 11px;
+      border-radius: 5px;
+      max-width: 115px;
+    }
+    .vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+    .vol-wrap input[type="range"] {
+      width: 72px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .vol-pct {
+      font-size: 11px;
+      width: 36px;
+      text-align: right;
+      color: #d6dcec;
+      cursor: pointer;
+      user-select: none;
+    }
+    .vol-pct:hover { color: #fff; text-decoration: underline; }
+
+    /* Right chat sidebar */
+    .chat-panel {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--bg-elev);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .chat-panel.collapsed { display: none; }
+    .chat-head {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .chat-status {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .chat-status.online { color: var(--live); }
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chat-msg {
+      line-height: 1.45;
+      word-break: break-word;
+      font-size: 12.5px;
+    }
+    .chat-msg .u {
+      color: #82b0ff;
+      font-weight: 600;
+      margin-right: 5px;
+    }
+    .chat-msg.sc {
+      background: rgba(255, 166, 43, 0.14);
+      border: 1px solid rgba(255, 166, 43, 0.45);
+      border-radius: 7px;
+      padding: 6px 8px;
+    }
+    .chat-msg.sc .u { color: #ffc56b; }
+    .chat-empty {
+      color: var(--muted);
+      text-align: center;
+      margin-top: 24px;
+      font-size: 12px;
+      padding: 0 12px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 24, 34, 0.96);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .toast.show { opacity: 1; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #2c3448; border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    @media (max-width: 960px) {
+      .sidebar { width: 220px; }
+      .chat-panel { width: 220px; }
+      .quick-add { max-width: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>MyLive Web</span>
+      </div>
+
+      <div class="layout-group" id="layoutGroup" title="切换多宫格布局">
+        <button data-layout="1x1">1×1</button>
+        <button data-layout="1x2">1×2</button>
+        <button data-layout="2x1">2×1</button>
+        <button data-layout="1p2">1+2</button>
+        <button data-layout="2x2">2×2</button>
+      </div>
+
+      <form class="quick-add" id="quickAddForm">
+        <input id="quickAddInput" type="text" placeholder="粘贴链接或输入 huya:660000 / douyu:288016 / bili:6 / douyin:80017709309 / twitch:lofigirl" />
+        <button type="submit" class="primary">关注</button>
+        <button type="button" id="quickPlayBtn">直看</button>
+      </form>
+
+      <div class="topbar-right">
+        <button id="globalMuteBtn" class="icon-btn" title="全局静音">🔊 静音</button>
+        <button id="refreshBtn" class="icon-btn" title="刷新开播状态 (F5)">↻ 刷新</button>
+        <button id="toggleChatBtn" class="icon-btn active" title="显示/隐藏弹幕侧栏">💬 弹幕</button>
+        <button id="logoutBtn" class="icon-btn" style="display:none;" title="退出登录">🔒 退出</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="plat-tabs" id="platTabs">
+          <button data-plat="all" class="active">全部</button>
+          <button data-plat="huya">虎牙</button>
+          <button data-plat="douyu">斗鱼</button>
+          <button data-plat="bilibili">B站</button>
+          <button data-plat="douyin">抖音</button>
+          <button data-plat="twitch">Twitch</button>
+        </div>
+
+        <form class="search-box" id="searchForm">
+          <input id="searchInput" type="search" placeholder="搜索主播或关键词..." />
+          <button type="submit">搜索</button>
+        </form>
+
+        <div class="sidebar-scroll">
+          <div id="searchSection" style="display:none;">
+            <div class="section-head">
+              <span>搜索结果</span>
+              <button type="button" class="mini-btn" id="clearSearchBtn">清空</button>
+            </div>
+            <div class="room-list" id="searchList"></div>
+          </div>
+
+          <div class="section-head">
+            <span>关注列表 <span id="followStats" style="font-weight:400;margin-left:4px;">0 在播</span></span>
+            <span class="section-tools">
+              <button type="button" class="mini-btn" id="importFollowsBtn" title="导入订阅 JSON (兼容 MyDouyin yourown-live-backup-v1)">导入</button>
+              <button type="button" class="mini-btn" id="exportFollowsBtn" title="导出订阅 JSON">导出</button>
+              <input id="importFileInput" type="file" accept=".json,application/json" style="display:none;" />
+            </span>
+          </div>
+          <div class="room-list" id="followList"></div>
+        </div>
+      </aside>
+
+      <section class="stage layout-1x1" id="stage"></section>
+
+      <aside class="chat-panel" id="chatPanel">
+        <div class="chat-head">
+          <span id="chatTitle">弹幕 · #1</span>
+          <span class="chat-status" id="chatStatus">未连接</span>
+        </div>
+        <div class="chat-list" id="chatList">
+          <div class="chat-empty">选择一个正在播放的画面查看实时弹幕</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="login-overlay hidden" id="loginOverlay">
+    <form class="login-card" id="loginForm">
+      <h2><span class="brand-dot"></span> MyLive Web 访问验证</h2>
+      <p>当前实例已启用访问口令保护（<code>MYLIVE_PASSWORD</code>），请输入口令继续观看。</p>
+      <input id="loginPasswordInput" type="password" placeholder="请输入访问口令" autocomplete="current-password" required />
+      <div class="login-error" id="loginError"></div>
+      <button type="submit" class="primary" style="width:100%;padding:8px;">进入</button>
+    </form>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PLAT_LABELS = {
+      huya: '虎牙',
+      douyu: '斗鱼',
+      bilibili: 'B站',
+      douyin: '抖音',
+      twitch: 'Twitch',
+    };
+
+    const LAYOUT_SLOTS = {
+      '1x1': 1,
+      '1x2': 2,
+      '2x1': 2,
+      '1p2': 3,
+      '2x2': 4,
+    };
+
+    const state = {
+      layout: localStorage.getItem('mylive_layout') || '1x1',
+      platform: 'all',
+      activeSlot: 0,
+      globalMuted: false,
+      chatOpen: true,
+      soloSlot: null,
+      preSoloMuted: null,
+      follows: [],
+      searchResults: [],
+      slots: [],
+    };
+
+    let audioCtx = null;
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    let toastTimer = null;
+    function toast(msg, ms = 2600) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function platBadge(p) {
+      const cls = 'plat-' + (p || 'twitch');
+      const label = PLAT_LABELS[p] || p;
+      return `<span class="plat-badge ${cls}">${escapeHtml(label)}</span>`;
+    }
+
+    // --- Slot creation ---
+    function initSlots() {
+      const stage = document.getElementById('stage');
+      stage.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const el = document.createElement('div');
+        el.className = 'slot' + (i === 0 ? ' active' : '');
+        el.dataset.slot = String(i);
+        el.innerHTML = `
+          <video playsinline autoplay></video>
+          <div class="danmaku-layer"></div>
+          <div class="slot-num-badge">#${i + 1}</div>
+          <div class="slot-placeholder">
+            <div style="font-size:20px;opacity:.5;">📺</div>
+            <div class="ph-title">窗格 #${i + 1} 空闲</div>
+            <div class="ph-sub" style="font-size:11.5px;">从左侧点击任意直播间开始播放</div>
+          </div>
+          <div class="slot-top-bar">
+            <span class="st-plat"></span>
+            <span class="slot-title"></span>
+            <button class="ctrl-btn btn-swap" title="与 #1 主画面互换">⇄ #1</button>
+            <button class="ctrl-btn btn-close" title="关闭此窗格">✕</button>
+          </div>
+          <div class="slot-bottom-bar">
+            <select class="ctrl-select sel-quality" title="画质"></select>
+            <select class="ctrl-select sel-line" title="线路"></select>
+            <button class="ctrl-btn btn-reload" title="重连 (R)">↻</button>
+            <button class="ctrl-btn btn-fit" title="适应/铺满">适应</button>
+            <button class="ctrl-btn btn-dm on" title="弹幕开关">弹</button>
+            <button class="ctrl-btn btn-fs" title="全屏">⛶</button>
+            <div class="vol-wrap">
+              <button class="ctrl-btn btn-mute" title="静音 (M)">🔊</button>
+              <input class="rng-vol" type="range" min="0" max="300" step="5" value="100" title="音量 0%-300%" />
+              <span class="vol-pct" title="点击重置为 100%">100%</span>
+            </div>
+          </div>
+        `;
+        stage.appendChild(el);
+
+        const video = el.querySelector('video');
+        const slotObj = {
+          index: i,
+          el,
+          video,
+          dmLayer: el.querySelector('.danmaku-layer'),
+          placeholder: el.querySelector('.slot-placeholder'),
+          phTitle: el.querySelector('.ph-title'),
+          phSub: el.querySelector('.ph-sub'),
+          topPlat: el.querySelector('.st-plat'),
+          topTitle: el.querySelector('.slot-title'),
+          selQuality: el.querySelector('.sel-quality'),
+          selLine: el.querySelector('.sel-line'),
+          btnMute: el.querySelector('.btn-mute'),
+          btnDm: el.querySelector('.btn-dm'),
+          btnFit: el.querySelector('.btn-fit'),
+          rngVol: el.querySelector('.rng-vol'),
+          volPct: el.querySelector('.vol-pct'),
+          platform: '',
+          roomId: '',
+          anchor: '',
+          title: '',
+          qualityId: '',
+          lineId: '',
+          streamData: null,
+          muted: i !== 0, // default unmute slot #1, mute others to avoid cacophony
+          volumePct: 100,
+          dmOn: true,
+          coverFit: false,
+          playerType: null,
+          hls: null,
+          mpegts: null,
+          gainNode: null,
+          sourceNode: null,
+          ws: null,
+          chatMsgs: [],
+          chatOnline: false,
+          chatErr: '',
+          dmTrackIdx: 0,
+        };
+        video.muted = slotObj.muted;
+        bindSlotEvents(slotObj);
+        state.slots.push(slotObj);
+      }
+      applyLayout(state.layout);
+      selectSlot(0);
+    }
+
+    function bindSlotEvents(slot) {
+      slot.el.addEventListener('pointerdown', (e) => {
+        selectSlot(slot.index);
+        if (e.target.closest('button, input, select')) return;
+        ensureAudioCtx();
+      });
+
+      slot.el.querySelector('.btn-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        stopSlot(slot);
+      });
+      slot.el.querySelector('.btn-swap').addEventListener('click', (e) => {
+        e.stopPropagation();
+        swapWithMain(slot.index);
+      });
+      slot.el.querySelector('.btn-reload').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (slot.platform && slot.roomId) {
+          playInSlot(slot.index, slot.platform, slot.roomId, {
+            anchor: slot.anchor,
+            title: slot.title,
+            qualityId: slot.qualityId,
+            lineId: slot.lineId,
+          });
+        }
+      });
+      slot.btnFit.addEventListener('click', (e) => {
+        e.stopPropagation();
+        slot.coverFit = !slot.coverFit;
+        slot.el.classList.toggle('cover-fit', slot.coverFit);
+        slot.btnFit.textContent = slot.coverFit ? '铺满' : '适应';
+      });
+      slot.btnDm.addEventListener('click', (e) => {
+        e.stopPropagation();
+        slot.dmOn = !slot.dmOn;
+        slot.dmLayer.classList.toggle('off', !slot.dmOn);
+        slot.btnDm.classList.toggle('on', slot.dmOn);
+      });
+      slot.el.querySelector('.btn-fs').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (document.fullscreenElement === slot.el) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          slot.el.requestFullscreen?.().catch(() => {});
+        }
+      });
+      slot.el.addEventListener('dblclick', (e) => {
+        if (e.target.closest('button, input, select')) return;
+        if (document.fullscreenElement === slot.el) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          slot.el.requestFullscreen?.().catch(() => {});
+        }
+      });
+
+      slot.btnMute.addEventListener('click', (e) => {
+        e.stopPropagation();
+        slot.muted = !slot.muted;
+        applyVolume(slot);
+      });
+      slot.rngVol.addEventListener('input', (e) => {
+        e.stopPropagation();
+        slot.volumePct = Number(slot.rngVol.value);
+        if (slot.volumePct > 0 && slot.muted) slot.muted = false;
+        applyVolume(slot);
+      });
+      slot.volPct.addEventListener('click', (e) => {
+        e.stopPropagation();
+        slot.volumePct = 100;
+        slot.rngVol.value = '100';
+        applyVolume(slot);
+      });
+      slot.selQuality.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const qid = slot.selQuality.value;
+        playInSlot(slot.index, slot.platform, slot.roomId, {
+          anchor: slot.anchor,
+          title: slot.title,
+          qualityId: qid,
+          lineId: '',
+        });
+      });
+      slot.selLine.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const lid = slot.selLine.value;
+        const picked = (slot.streamData?.lines || []).find((l) => l.id === lid);
+        slot.lineId = lid;
+        if (picked && picked.proxyUrl) {
+          const isHls = picked.protocol === 'hls' || picked.proxyUrl.includes('.m3u8');
+          attachMedia(slot, isHls ? '' : picked.proxyUrl, isHls ? picked.proxyUrl : '', '');
+        } else {
+          playInSlot(slot.index, slot.platform, slot.roomId, {
+            anchor: slot.anchor,
+            title: slot.title,
+            qualityId: slot.qualityId,
+            lineId: lid,
+          });
+        }
+      });
+      updateVolumeUI(slot);
+    }
+
+    function ensureGainNode(slot) {
+      if (slot.gainNode) return slot.gainNode;
+      const ctx = ensureAudioCtx();
+      if (!ctx) return null;
+      try {
+        const src = ctx.createMediaElementSource(slot.video);
+        const gain = ctx.createGain();
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        slot.sourceNode = src;
+        slot.gainNode = gain;
+        return gain;
+      } catch {
+        return null;
+      }
+    }
+
+    function applyVolume(slot) {
+      const effectiveMuted = state.globalMuted || slot.muted || slot.volumePct === 0;
+      slot.video.muted = effectiveMuted;
+      if (slot.volumePct > 100) {
+        const g = ensureGainNode(slot);
+        slot.video.volume = 1;
+        if (g) g.gain.value = effectiveMuted ? 0 : slot.volumePct / 100;
+      } else {
+        if (slot.gainNode) {
+          slot.gainNode.gain.value = effectiveMuted ? 0 : 1;
+        }
+        slot.video.volume = effectiveMuted ? 0 : slot.volumePct / 100;
+      }
+      updateVolumeUI(slot);
+    }
+
+    function updateVolumeUI(slot) {
+      const muted = state.globalMuted || slot.muted || slot.volumePct === 0;
+      slot.btnMute.textContent = muted ? '🔇' : (slot.volumePct > 100 ? '📢' : '🔊');
+      slot.rngVol.value = String(slot.volumePct);
+      slot.volPct.textContent = `${slot.volumePct}%`;
+    }
+
+    function applyLayout(layout) {
+      if (!LAYOUT_SLOTS[layout]) layout = '1x1';
+      state.layout = layout;
+      localStorage.setItem('mylive_layout', layout);
+      const stage = document.getElementById('stage');
+      stage.className = 'stage layout-' + layout;
+      const count = LAYOUT_SLOTS[layout];
+      state.slots.forEach((slot, i) => {
+        slot.el.classList.toggle('hidden', i >= count);
+      });
+      document.querySelectorAll('#layoutGroup button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.layout === layout);
+      });
+      if (state.activeSlot >= count) selectSlot(0);
+    }
+
+    function selectSlot(idx) {
+      state.activeSlot = idx;
+      state.slots.forEach((s, i) => s.el.classList.toggle('active', i === idx));
+      renderChatPanel();
+    }
+
+    function destroyPlayers(slot) {
+      if (slot.hls) {
+        try { slot.hls.destroy(); } catch {}
+        slot.hls = null;
+      }
+      if (slot.mpegts) {
+        try {
+          slot.mpegts.pause();
+          slot.mpegts.unload();
+          slot.mpegts.detachMediaElement();
+          slot.mpegts.destroy();
+        } catch {}
+        slot.mpegts = null;
+      }
+      slot.video.removeAttribute('src');
+      slot.video.load();
+      slot.playerType = null;
+    }
+
+    function stopDanmaku(slot) {
+      if (slot.ws) {
+        try { slot.ws.close(); } catch {}
+        slot.ws = null;
+      }
+      slot.chatOnline = false;
+      slot.chatErr = '';
+      if (slot.index === state.activeSlot) renderChatPanel();
+    }
+
+    function stopSlot(slot) {
+      destroyPlayers(slot);
+      stopDanmaku(slot);
+      slot.platform = '';
+      slot.roomId = '';
+      slot.anchor = '';
+      slot.title = '';
+      slot.qualityId = '';
+      slot.lineId = '';
+      slot.streamData = null;
+      slot.chatMsgs = [];
+      slot.dmLayer.innerHTML = '';
+      slot.topPlat.innerHTML = '';
+      slot.topTitle.textContent = '';
+      slot.selQuality.innerHTML = '';
+      slot.selLine.innerHTML = '';
+      setPlaceholder(slot, `窗格 #${slot.index + 1} 空闲`, '从左侧点击任意直播间开始播放');
+      if (slot.index === state.activeSlot) renderChatPanel();
+    }
+
+    function setPlaceholder(slot, title, sub = '') {
+      if (!title) {
+        slot.placeholder.classList.add('hidden');
+        return;
+      }
+      slot.phTitle.textContent = title;
+      slot.phSub.textContent = sub;
+      slot.placeholder.classList.remove('hidden');
+    }
+
+    function swapWithMain(idx) {
+      if (idx === 0) return;
+      const a = state.slots[0];
+      const b = state.slots[idx];
+      if (!a.platform && !b.platform) return;
+      // Move DOM children & state cleanly without rebuffering by swapping visual order via grid/play state
+      const infoA = { p: a.platform, r: a.roomId, an: a.anchor, t: a.title, q: a.qualityId, l: a.lineId };
+      const infoB = { p: b.platform, r: b.roomId, an: b.anchor, t: b.title, q: b.qualityId, l: b.lineId };
+      if (infoB.p) {
+        playInSlot(0, infoB.p, infoB.r, { anchor: infoB.an, title: infoB.t, qualityId: infoB.q, lineId: infoB.l });
+      } else {
+        stopSlot(a);
+      }
+      if (infoA.p) {
+        playInSlot(idx, infoA.p, infoA.r, { anchor: infoA.an, title: infoA.t, qualityId: infoA.q, lineId: infoA.l });
+      } else {
+        stopSlot(b);
+      }
+      selectSlot(0);
+    }
+
+    async function playInSlot(idx, platform, roomId, opts = {}) {
+      const slot = state.slots[idx];
+      if (!slot) return;
+      selectSlot(idx);
+      destroyPlayers(slot);
+      stopDanmaku(slot);
+
+      slot.platform = platform;
+      slot.roomId = roomId;
+      slot.anchor = opts.anchor || '';
+      slot.title = opts.title || '';
+      slot.qualityId = opts.qualityId || '';
+      slot.lineId = opts.lineId || '';
+      slot.chatMsgs = [];
+      slot.topPlat.innerHTML = platBadge(platform);
+      slot.topTitle.textContent = slot.anchor || `${platform}:${roomId}`;
+      setPlaceholder(slot, '正在解析直播流...', `${PLAT_LABELS[platform] || platform} · ${roomId}`);
+
+      try {
+        const params = new URLSearchParams({ platform, roomId });
+        if (slot.qualityId) params.set('qualityId', slot.qualityId);
+        if (slot.lineId) params.set('lineId', slot.lineId);
+
+        const res = await fetch(`/api/stream?${params.toString()}`);
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        // Guard against race condition if slot changed while fetching.
+        if (slot.platform !== platform || slot.roomId !== roomId) return;
+
+        slot.streamData = data;
+        slot.anchor = data.anchor || slot.anchor || roomId;
+        slot.title = data.title || slot.title || '';
+        slot.topTitle.textContent = slot.title ? `${slot.anchor} - ${slot.title}` : slot.anchor;
+
+        // Populate selectors
+        slot.selQuality.innerHTML = (data.qualities || [])
+          .map((q) => `<option value="${escapeHtml(q.id)}" ${q.active ? 'selected' : ''}>${escapeHtml(q.label)}</option>`)
+          .join('');
+        slot.selQuality.style.display = (data.qualities || []).length ? '' : 'none';
+
+        slot.selLine.innerHTML = (data.lines || [])
+          .map((l) => `<option value="${escapeHtml(l.id)}" ${l.active ? 'selected' : ''}>${escapeHtml(l.label)}</option>`)
+          .join('');
+        slot.selLine.style.display = (data.lines || []).length ? '' : 'none';
+
+        if (data.state === 'offline') {
+          setPlaceholder(slot, '主播未开播', `${slot.anchor} (${PLAT_LABELS[platform] || platform})`);
+          return;
+        }
+
+        attachMedia(slot, data.flvProxyUrl, data.hlsProxyUrl, data.flvFallbackProxyUrl);
+        connectDanmaku(slot);
+      } catch (err) {
+        setPlaceholder(slot, '加载直播流失败', err.message || String(err));
+        toast(`加载失败：${err.message || err}`);
+      }
+    }
+
+    function attachMedia(slot, flvUrl, hlsUrl, flvFallbackUrl) {
+      destroyPlayers(slot);
+      applyVolume(slot);
+
+      const tryHls = () => {
+        if (!hlsUrl) {
+          setPlaceholder(slot, '无法播放此直播流', 'FLV 与 HLS 均不可用，请尝试切换线路或重连');
+          return;
+        }
+        setPlaceholder(slot, '正在连接 HLS 流...', slot.anchor);
+        if (window.Hls && window.Hls.isSupported()) {
+          const hls = new window.Hls({
+            lowLatencyMode: true,
+            enableWorker: false,
+            liveSyncDurationCount: 3,
+          });
+          slot.hls = hls;
+          slot.playerType = 'hls';
+          hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+            setPlaceholder(slot, '');
+            slot.video.play().catch(() => {
+              slot.video.muted = true;
+              slot.muted = true;
+              updateVolumeUI(slot);
+              slot.video.play().catch(() => {});
+            });
+          });
+          hls.on(window.Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) {
+              if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
+                hls.startLoad();
+              } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+                hls.recoverMediaError();
+              } else {
+                setPlaceholder(slot, 'HLS 播放中断', '点击底部 ↻ 按钮重连');
+              }
+            }
+          });
+          hls.loadSource(hlsUrl);
+          hls.attachMedia(slot.video);
+        } else if (slot.video.canPlayType('application/vnd.apple.mpegurl')) {
+          slot.playerType = 'native-hls';
+          slot.video.src = hlsUrl;
+          slot.video.addEventListener('loadedmetadata', () => {
+            setPlaceholder(slot, '');
+            slot.video.play().catch(() => {});
+          }, { once: true });
+        } else {
+          setPlaceholder(slot, '当前浏览器不支持 HLS', '请更换 Chrome / Edge / Safari');
+        }
+      };
+
+      const tryFlv = (url, fallbackUrl) => {
+        if (!url || !window.mpegts || !window.mpegts.isSupported()) {
+          tryHls();
+          return;
+        }
+        setPlaceholder(slot, '正在连接 FLV 流...', slot.anchor);
+        const absUrl = new URL(url, window.location.href).href;
+        const player = window.mpegts.createPlayer({
+          type: 'flv',
+          isLive: true,
+          url: absUrl,
+        }, {
+          enableWorker: false,
+          enableStashBuffer: false,
+          stashInitialSize: 128,
+          liveBufferLatencyChasing: true,
+          liveBufferLatencyMaxLatency: 3.5,
+          liveBufferLatencyMinRemain: 0.6,
+        });
+        slot.mpegts = player;
+        slot.playerType = 'flv';
+        player.attachMediaElement(slot.video);
+        player.on(window.mpegts.Events.ERROR, (type, detail) => {
+          console.warn('mpegts error', type, detail);
+          if (fallbackUrl) {
+            tryFlv(fallbackUrl, '');
+          } else if (hlsUrl) {
+            tryHls();
+          } else {
+            setPlaceholder(slot, 'FLV 播放失败', '请尝试切换线路或点击 ↻ 重连');
+          }
+        });
+        slot.video.addEventListener('playing', () => setPlaceholder(slot, ''), { once: true });
+        try {
+          player.load();
+          const p = player.play();
+          if (p && p.catch) {
+            p.catch(() => {
+              slot.muted = true;
+              applyVolume(slot);
+              player.play()?.catch?.(() => {});
+            });
+          }
+        } catch (err) {
+          if (fallbackUrl) tryFlv(fallbackUrl, '');
+          else tryHls();
+        }
+      };
+
+      if (flvUrl) {
+        tryFlv(flvUrl, flvFallbackUrl);
+      } else {
+        tryHls();
+      }
+    }
+
+    function connectDanmaku(slot) {
+      stopDanmaku(slot);
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = `${proto}//${window.location.host}/ws/danmaku?platform=${encodeURIComponent(slot.platform)}&roomId=${encodeURIComponent(slot.roomId)}`;
+      const ws = new WebSocket(url);
+      slot.ws = ws;
+
+      ws.onmessage = (ev) => {
+        if (slot.ws !== ws) return;
+        let data;
+        try { data = JSON.parse(ev.data); } catch { return; }
+        if (data.type === 'status') {
+          slot.chatOnline = !!data.online;
+          slot.chatErr = data.error || '';
+          if (slot.index === state.activeSlot) renderChatPanel();
+          return;
+        }
+        if (data.type === 'msg') {
+          slot.chatMsgs.push(data);
+          if (slot.chatMsgs.length > 200) slot.chatMsgs.shift();
+          if (slot.dmOn) spawnDanmaku(slot, data);
+          if (slot.index === state.activeSlot) appendChatMsg(data);
+        }
+      };
+      ws.onclose = () => {
+        if (slot.ws === ws) {
+          slot.chatOnline = false;
+          if (slot.index === state.activeSlot) renderChatPanel();
+        }
+      };
+    }
+
+    function spawnDanmaku(slot, msg) {
+      const layer = slot.dmLayer;
+      if (!layer || slot.el.classList.contains('hidden')) return;
+      if (layer.childElementCount > 36) layer.firstElementChild?.remove();
+      const el = document.createElement('div');
+      el.className = 'dm-item';
+      const lane = (slot.dmTrackIdx++) % 8;
+      el.style.top = `${6 + lane * 9}%`;
+      el.style.left = '100%';
+      const dur = 7 + Math.random() * 2.5;
+      el.style.animationDuration = `${dur}s`;
+      if (msg.color && msg.color > 0) {
+        el.style.color = '#' + msg.color.toString(16).padStart(6, '0');
+      }
+      el.textContent = msg.text;
+      layer.appendChild(el);
+      el.addEventListener('animationend', () => el.remove(), { once: true });
+    }
+
+    function appendChatMsg(msg) {
+      const list = document.getElementById('chatList');
+      const empty = list.querySelector('.chat-empty');
+      if (empty) empty.remove();
+      const div = document.createElement('div');
+      div.className = 'chat-msg' + (msg.superChat ? ' sc' : '');
+      const u = document.createElement('span');
+      u.className = 'u';
+      u.textContent = (msg.user || '观众') + (msg.superChat && msg.priceCny ? ` ¥${msg.priceCny}` : '') + ':';
+      const t = document.createElement('span');
+      t.textContent = msg.text || '';
+      div.appendChild(u);
+      div.appendChild(t);
+      const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
+      list.appendChild(div);
+      while (list.childElementCount > 200) list.firstElementChild.remove();
+      if (nearBottom) list.scrollTop = list.scrollHeight;
+    }
+
+    function renderChatPanel() {
+      const slot = state.slots[state.activeSlot];
+      document.getElementById('chatTitle').textContent = `弹幕 · #${slot.index + 1}` + (slot.anchor ? ` (${slot.anchor})` : '');
+      const statusEl = document.getElementById('chatStatus');
+      if (!slot.platform) {
+        statusEl.textContent = '未播放';
+        statusEl.className = 'chat-status';
+      } else if (slot.chatOnline) {
+        statusEl.textContent = '● 实时连接';
+        statusEl.className = 'chat-status online';
+      } else if (slot.chatErr) {
+        statusEl.textContent = slot.platform === 'bilibili'
+          ? 'B站需登录'
+          : (slot.platform === 'douyin' ? '抖音需登录' : '未连接');
+        statusEl.className = 'chat-status';
+      } else {
+        statusEl.textContent = '连接中...';
+        statusEl.className = 'chat-status';
+      }
+
+      const list = document.getElementById('chatList');
+      list.innerHTML = '';
+      if (!slot.chatMsgs.length) {
+        const msg = !slot.platform
+          ? '选择一个正在播放的画面查看实时弹幕'
+          : (slot.chatErr || '等待弹幕消息...');
+        list.innerHTML = `<div class="chat-empty">${escapeHtml(msg)}</div>`;
+        return;
+      }
+      slot.chatMsgs.forEach((m) => appendChatMsg(m));
+      list.scrollTop = list.scrollHeight;
+    }
+
+    // --- Follows & Search ---
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        state.follows = data.items || [];
+        renderFollows();
+      } catch (err) {
+        toast('刷新开播状态失败：' + err.message);
+      }
+    }
+
+    function renderFollows() {
+      const list = document.getElementById('followList');
+      const filtered = state.follows.filter((it) => state.platform === 'all' || it.channel.platform === state.platform);
+      const liveCount = filtered.filter((it) => it.status.state === 'live').length;
+      document.getElementById('followStats').textContent = `${liveCount}/${filtered.length} 在播`;
+
+      if (!filtered.length) {
+        list.innerHTML = `<div style="color:var(--muted);padding:12px;text-align:center;">暂无关注，请在上方搜索或粘贴链接添加</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map((it) => {
+        const ch = it.channel;
+        const st = it.status;
+        const isLive = st.state === 'live';
+        const anchor = st.anchor || ch.name || ch.roomId;
+        const title = st.title || (it.error ? '状态检查失败' : (isLive ? '直播中' : '未开播'));
+        return `
+          <div class="room-card ${isLive ? '' : 'is-offline'}" data-play-plat="${escapeHtml(ch.platform)}" data-play-room="${escapeHtml(ch.roomId)}" data-anchor="${escapeHtml(anchor)}" data-title="${escapeHtml(title)}">
+            <div class="room-info">
+              <div class="room-top">
+                ${platBadge(ch.platform)}
+                <span class="room-anchor">${escapeHtml(anchor)}</span>
+                ${isLive ? '<span class="live-pill">LIVE</span>' : '<span class="offline-pill">离线</span>'}
+              </div>
+              <div class="room-title">${escapeHtml(title)}</div>
+              <div class="room-meta">
+                <span>ID: ${escapeHtml(ch.roomId)}</span>
+                ${st.category ? `<span>· ${escapeHtml(st.category)}</span>` : ''}
+              </div>
+            </div>
+            <div class="room-actions">
+              <button class="mini-btn danger" data-del-id="${escapeHtml(ch.id)}" title="取消关注">删</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.room-card').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          const del = e.target.closest('[data-del-id]');
+          if (del) {
+            e.stopPropagation();
+            deleteFollow(del.dataset.delId);
+            return;
+          }
+          playInSlot(state.activeSlot, card.dataset.playPlat, card.dataset.playRoom, {
+            anchor: card.dataset.anchor,
+            title: card.dataset.title,
+          });
+        });
+      });
+    }
+
+    async function deleteFollow(id) {
+      try {
+        await fetch(`/api/follows/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        state.follows = state.follows.filter((it) => it.channel.id !== id);
+        renderFollows();
+        toast('已取消关注');
+      } catch (err) {
+        toast('删除失败：' + err.message);
+      }
+    }
+
+    async function addFollowInput(input, playAfter = false) {
+      input = input.trim();
+      if (!input) return;
+      try {
+        const res = await fetch('/api/follows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ input }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const item = data.item;
+        toast(data.added ? `已关注 ${PLAT_LABELS[item.platform] || item.platform}: ${item.name}` : '已在关注列表中');
+        document.getElementById('quickAddInput').value = '';
+        await refreshStatus();
+        if (playAfter) {
+          playInSlot(state.activeSlot, item.platform, item.roomId, { anchor: item.name });
+        }
+      } catch (err) {
+        toast(err.message || '添加失败');
+      }
+    }
+
+    async function runSearch(q) {
+      q = q.trim();
+      if (!q) return;
+      const section = document.getElementById('searchSection');
+      const list = document.getElementById('searchList');
+      section.style.display = '';
+      list.innerHTML = `<div style="color:var(--muted);padding:10px;text-align:center;">正在搜索 "${escapeHtml(q)}"...</div>`;
+      try {
+        const params = new URLSearchParams({ q, platform: state.platform });
+        const res = await fetch(`/api/search?${params.toString()}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        state.searchResults = data.items || [];
+        renderSearchResults();
+      } catch (err) {
+        list.innerHTML = `<div style="color:#ff8a8a;padding:10px;text-align:center;">搜索失败：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderSearchResults() {
+      const list = document.getElementById('searchList');
+      if (!state.searchResults.length) {
+        list.innerHTML = `<div style="color:var(--muted);padding:10px;text-align:center;">没有找到相关直播间</div>`;
+        return;
+      }
+      list.innerHTML = state.searchResults.map((r) => {
+        const isLive = r.state === 'live';
+        return `
+          <div class="room-card ${isLive ? '' : 'is-offline'}" data-play-plat="${escapeHtml(r.platform)}" data-play-room="${escapeHtml(r.roomId)}" data-anchor="${escapeHtml(r.anchor)}" data-title="${escapeHtml(r.title)}">
+            <div class="room-info">
+              <div class="room-top">
+                ${platBadge(r.platform)}
+                <span class="room-anchor">${escapeHtml(r.anchor || r.roomId)}</span>
+                ${isLive ? '<span class="live-pill">LIVE</span>' : '<span class="offline-pill">离线</span>'}
+              </div>
+              <div class="room-title">${escapeHtml(r.title)}</div>
+              <div class="room-meta">
+                <span>ID: ${escapeHtml(r.roomId)}</span>
+                ${r.onlineText ? `<span>· ${escapeHtml(r.onlineText)}</span>` : ''}
+              </div>
+            </div>
+            <div class="room-actions">
+              <button class="mini-btn" data-add-plat="${escapeHtml(r.platform)}" data-add-room="${escapeHtml(r.roomId)}" data-add-name="${escapeHtml(r.anchor || r.roomId)}">+关注</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.room-card').forEach((card) => {
+        card.addEventListener('click', async (e) => {
+          const addBtn = e.target.closest('[data-add-plat]');
+          if (addBtn) {
+            e.stopPropagation();
+            const res = await fetch('/api/follows', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                platform: addBtn.dataset.addPlat,
+                roomId: addBtn.dataset.addRoom,
+                name: addBtn.dataset.addName,
+              }),
+            });
+            if (res.ok) {
+              toast('已添加到关注列表');
+              refreshStatus();
+            }
+            return;
+          }
+          playInSlot(state.activeSlot, card.dataset.playPlat, card.dataset.playRoom, {
+            anchor: card.dataset.anchor,
+            title: card.dataset.title,
+          });
+        });
+      });
+    }
+
+    // --- Global UI events ---
+    document.querySelectorAll('#layoutGroup button').forEach((btn) => {
+      btn.addEventListener('click', () => applyLayout(btn.dataset.layout));
+    });
+
+    document.querySelectorAll('#platTabs button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.platform = btn.dataset.plat;
+        document.querySelectorAll('#platTabs button').forEach((b) => b.classList.toggle('active', b === btn));
+        renderFollows();
+        const q = document.getElementById('searchInput').value.trim();
+        if (q && document.getElementById('searchSection').style.display !== 'none') {
+          runSearch(q);
+        }
+      });
+    });
+
+    document.getElementById('quickAddForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      addFollowInput(document.getElementById('quickAddInput').value, false);
+    });
+    document.getElementById('quickPlayBtn').addEventListener('click', () => {
+      addFollowInput(document.getElementById('quickAddInput').value, true);
+    });
+    document.getElementById('searchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runSearch(document.getElementById('searchInput').value);
+    });
+    document.getElementById('clearSearchBtn').addEventListener('click', () => {
+      document.getElementById('searchSection').style.display = 'none';
+      document.getElementById('searchInput').value = '';
+      state.searchResults = [];
+    });
+
+    document.getElementById('globalMuteBtn').addEventListener('click', () => {
+      state.globalMuted = !state.globalMuted;
+      const btn = document.getElementById('globalMuteBtn');
+      btn.classList.toggle('active', state.globalMuted);
+      btn.textContent = state.globalMuted ? '🔇 已静音' : '🔊 静音';
+      state.slots.forEach(applyVolume);
+    });
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      refreshStatus();
+      toast('正在刷新开播状态...');
+    });
+    document.getElementById('toggleChatBtn').addEventListener('click', () => {
+      state.chatOpen = !state.chatOpen;
+      document.getElementById('chatPanel').classList.toggle('collapsed', !state.chatOpen);
+      document.getElementById('toggleChatBtn').classList.toggle('active', state.chatOpen);
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.closest('input, select, textarea')) return;
+      if (e.key === 'F5') {
+        e.preventDefault();
+        refreshStatus();
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const count = LAYOUT_SLOTS[state.layout];
+        selectSlot((state.activeSlot + 1) % count);
+        return;
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        const s = state.slots[state.activeSlot];
+        s.muted = !s.muted;
+        applyVolume(s);
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        const s = state.slots[state.activeSlot];
+        if (s.platform && s.roomId) {
+          playInSlot(s.index, s.platform, s.roomId, {
+            anchor: s.anchor, title: s.title, qualityId: s.qualityId, lineId: s.lineId,
+          });
+        }
+        return;
+      }
+      if (['1', '2', '3', '4'].includes(e.key)) {
+        const target = Number(e.key) - 1;
+        if (target >= LAYOUT_SLOTS[state.layout]) return;
+        if (state.soloSlot === target && state.preSoloMuted) {
+          state.slots.forEach((s, i) => {
+            s.muted = state.preSoloMuted[i];
+            applyVolume(s);
+          });
+          state.soloSlot = null;
+          state.preSoloMuted = null;
+          toast('已恢复各窗格静音状态');
+        } else {
+          state.preSoloMuted = state.slots.map((s) => s.muted);
+          state.soloSlot = target;
+          state.slots.forEach((s, i) => {
+            s.muted = i !== target;
+            applyVolume(s);
+          });
+          selectSlot(target);
+          toast(`独听窗格 #${target + 1}`);
+        }
+      }
+    });
+
+    // Subscription export / import
+    document.getElementById('exportFollowsBtn').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = '/api/follows/export';
+      a.download = 'mylive-follows.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+    const importFileInput = document.getElementById('importFileInput');
+    document.getElementById('importFollowsBtn').addEventListener('click', () => {
+      importFileInput.value = '';
+      importFileInput.click();
+    });
+    importFileInput.addEventListener('change', async () => {
+      const file = importFileInput.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const res = await fetch('/api/follows/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: text,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        toast(`导入完成：新增 ${data.added} 个，跳过 ${data.skipped} 个`);
+        await refreshStatus();
+      } catch (err) {
+        toast('导入失败：' + (err.message || err));
+      }
+    });
+
+    // Access password auth
+    let pollTimer = null;
+    function startApp() {
+      document.getElementById('loginOverlay').classList.add('hidden');
+      refreshStatus();
+      if (!pollTimer) {
+        pollTimer = setInterval(refreshStatus, 90 * 1000);
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('loginPasswordInput');
+      const errEl = document.getElementById('loginError');
+      errEl.textContent = '';
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: input.value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '登录失败');
+        input.value = '';
+        startApp();
+      } catch (err) {
+        errEl.textContent = err.message || '访问口令错误';
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      try {
+        await fetch('/api/logout', { method: 'POST' });
+      } catch {}
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      state.slots.forEach((s) => stopSlot(s));
+      document.getElementById('loginOverlay').classList.remove('hidden');
+      document.getElementById('loginPasswordInput').focus();
+    });
+
+    // Boot
+    initSlots();
+    (async () => {
+      try {
+        const res = await fetch('/api/session');
+        const s = await res.json();
+        if (s.protected) {
+          document.getElementById('logoutBtn').style.display = '';
+        }
+        if (s.protected && !s.authenticated) {
+          document.getElementById('loginOverlay').classList.remove('hidden');
+          document.getElementById('loginPasswordInput').focus();
+          return;
+        }
+      } catch {}
+      startApp();
+    })();
+  </script>
+</body>
+</html>

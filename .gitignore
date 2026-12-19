@@ -1,0 +1,4 @@
+mylive-web
+data/
+*.log
+.env
